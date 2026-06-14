@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SNIP — URL Shortener</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0c0c0c;
+      --surface: #141414;
+      --border: #2a2a2a;
+      --accent: #e8ff47;
+      --accent-dim: #b5c938;
+      --muted: #555;
+      --text: #f0f0f0;
+      --text-dim: #888;
+      --red: #ff4545;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 48px 48px;
+      opacity: 0.35;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .page {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 40px;
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+    }
+
+    .logo {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 2.2rem;
+      letter-spacing: 0.12em;
+      color: var(--accent);
+      line-height: 1;
+    }
+
+    .logo span {
+      color: var(--text-dim);
+      font-size: 0.9rem;
+      font-family: 'Space Mono', monospace;
+      font-weight: 400;
+      letter-spacing: 0.04em;
+      display: block;
+      margin-top: 2px;
+    }
+
+    .header-badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 6px 14px;
+      letter-spacing: 0.08em;
+    }
+
+    /* Hero */
+    .hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 80px 24px 60px;
+      text-align: center;
+      gap: 16px;
+    }
+
+    .hero-eyebrow {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.7rem;
+      letter-spacing: 0.2em;
+      color: var(--accent);
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      opacity: 0;
+      animation: fadeUp 0.5s ease forwards 0.1s;
+    }
+
+    .hero-eyebrow::before, .hero-eyebrow::after {
+      content: '';
+      width: 28px;
+      height: 1px;
+      background: var(--accent);
+      opacity: 0.5;
+    }
+
+    .hero-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(4rem, 12vw, 8rem);
+      line-height: 0.92;
+      letter-spacing: 0.04em;
+      color: var(--text);
+      opacity: 0;
+      animation: fadeUp 0.6s ease forwards 0.2s;
+    }
+
+    .hero-title em {
+      font-style: normal;
+      color: var(--accent);
+    }
+
+    .hero-sub {
+      font-size: 1rem;
+      color: var(--text-dim);
+      max-width: 380px;
+      line-height: 1.6;
+      font-weight: 300;
+      opacity: 0;
+      animation: fadeUp 0.6s ease forwards 0.35s;
+    }
+
+    /* Input card */
+    .card {
+      width: 100%;
+      max-width: 660px;
+      margin: 0 auto;
+      padding: 0 24px;
+      opacity: 0;
+      animation: fadeUp 0.6s ease forwards 0.5s;
+    }
+
+    .input-group {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: stretch;
+      position: relative;
+      transition: border-color 0.2s;
+    }
+
+    .input-group:focus-within {
+      border-color: var(--accent);
+    }
+
+    .input-group input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      padding: 18px 20px;
+      font-size: 0.95rem;
+      font-family: 'Space Mono', monospace;
+      color: var(--text);
+      min-width: 0;
+    }
+
+    .input-group input::placeholder {
+      color: var(--muted);
+    }
+
+    .input-group button {
+      background: var(--accent);
+      color: #0c0c0c;
+      border: none;
+      padding: 0 30px;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.1rem;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .input-group button:hover {
+      background: var(--accent-dim);
+    }
+
+    .input-group button:active {
+      transform: scale(0.97);
+    }
+
+    .input-group button.loading {
+      opacity: 0.6;
+      pointer-events: none;
+    }
+
+    /* Error */
+    .error-msg {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--red);
+      padding: 8px 4px 0;
+      letter-spacing: 0.04em;
+      display: none;
+    }
+
+    .error-msg.visible { display: block; }
+
+    /* Result */
+    .result-box {
+      width: 100%;
+      max-width: 660px;
+      margin: 20px auto 0;
+      padding: 0 24px;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      pointer-events: none;
+    }
+
+    .result-box.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: all;
+    }
+
+    .result-inner {
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .result-left {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .result-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.62rem;
+      letter-spacing: 0.18em;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+
+    .result-url {
+      font-family: 'Space Mono', monospace;
+      font-size: 1rem;
+      color: var(--text);
+      text-decoration: none;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .result-url:hover { text-decoration: underline; }
+
+    .result-original {
+      font-size: 0.72rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .copy-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: 'Space Mono', monospace;
+      font-size: 0.7rem;
+      padding: 10px 18px;
+      cursor: pointer;
+      letter-spacing: 0.08em;
+      transition: all 0.15s;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .copy-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .copy-btn.copied {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(232,255,71,0.08);
+    }
+
+    /* History */
+    .history {
+      width: 100%;
+      max-width: 660px;
+      margin: 48px auto 0;
+      padding: 0 24px 60px;
+      opacity: 0;
+      animation: fadeUp 0.6s ease forwards 0.7s;
+    }
+
+    .history-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .section-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.2em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .clear-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-family: 'Space Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      transition: color 0.15s;
+    }
+
+    .clear-btn:hover { color: var(--red); }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .history-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      gap: 12px;
+      animation: fadeIn 0.25s ease forwards;
+      transition: border-color 0.15s;
+    }
+
+    .history-item:hover { border-color: #444; }
+
+    .history-item-left {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .history-short {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.82rem;
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .history-short:hover { text-decoration: underline; }
+
+    .history-original {
+      font-size: 0.72rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 340px;
+    }
+
+    .history-copy {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.85rem;
+      padding: 4px;
+      transition: color 0.15s;
+      flex-shrink: 0;
+    }
+
+    .history-copy:hover { color: var(--accent); }
+    .history-copy.copied { color: var(--accent); }
+
+    .empty-state {
+      text-align: center;
+      padding: 32px 0;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--border);
+      letter-spacing: 0.08em;
+    }
+
+    /* Stats row */
+    .stats-row {
+      display: flex;
+      justify-content: center;
+      gap: 1px;
+      margin: 40px auto 0;
+      max-width: 660px;
+      padding: 0 24px;
+      opacity: 0;
+      animation: fadeUp 0.6s ease forwards 0.65s;
+    }
+
+    .stat-box {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 18px 12px;
+      text-align: center;
+    }
+
+    .stat-number {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.8rem;
+      color: var(--accent);
+      letter-spacing: 0.04em;
+      line-height: 1;
+    }
+
+    .stat-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.6rem;
+      color: var(--muted);
+      letter-spacing: 0.12em;
+      margin-top: 4px;
+    }
+
+    /* Footer */
+    footer {
+      margin-top: auto;
+      border-top: 1px solid var(--border);
+      padding: 18px 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .footer-text {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.65rem;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+    }
+
+    /* Animations */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    /* Spinner */
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid #0c0c0c44;
+      border-top-color: #0c0c0c;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      vertical-align: middle;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (max-width: 520px) {
+      header { padding: 18px 20px; }
+      .hero { padding: 52px 16px 40px; }
+      .card, .result-box, .history, .stats-row { padding: 0 16px; }
+      .input-group button { padding: 0 18px; font-size: 0.95rem; }
+      footer { padding: 16px 20px; flex-direction: column; gap: 8px; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="logo">
+      SNIP
+      <span>URL Shortener</span>
+    </div>
+    <div class="header-badge">V 1.0.0</div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Compress. Share. Track.</div>
+      <h1 class="hero-title">LONG URLS<br/><em>MADE SHORT.</em></h1>
+      <p class="hero-sub">Paste any URL and get a compact, shareable link in an instant. No sign-up required.</p>
+    </div>
+
+    <div class="card">
+      <div class="input-group" id="inputGroup">
+        <input
+          type="url"
+          id="urlInput"
+          placeholder="https://your-very-long-url.com/goes/here"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button id="shortenBtn" onclick="shorten()">SHORTEN</button>
+      </div>
+      <div class="error-msg" id="errorMsg">⚠ Please enter a valid URL including https://</div>
+    </div>
+
+    <div class="result-box" id="resultBox">
+      <div class="result-inner">
+        <div class="result-left">
+          <div class="result-label">Your short link</div>
+          <a class="result-url" id="resultUrl" href="#" target="_blank"></a>
+          <div class="result-original" id="resultOriginal"></div>
+        </div>
+        <button class="copy-btn" id="copyBtn" onclick="copyResult()">COPY</button>
+      </div>
+    </div>
+
+    <div class="stats-row" id="statsRow">
+      <div class="stat-box">
+        <div class="stat-number" id="statTotal">0</div>
+        <div class="stat-label">LINKS CREATED</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-number" id="statToday">0</div>
+        <div class="stat-label">TODAY</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-number" id="statSaved">0</div>
+        <div class="stat-label">CHARS SAVED</div>
+      </div>
+    </div>
+
+    <div class="history" id="historySection">
+      <div class="history-header">
+        <span class="section-label">Recent links</span>
+        <button class="clear-btn" onclick="clearHistory()">Clear all</button>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </div>
+  </main>
+
+  <footer>
+    <span class="footer-text">SNIP © 2026</span>
+    <span class="footer-text">Connect your backend via /api/shorten &amp; /api/stats</span>
+  </footer>
+</div>
+
+<script>
+  // ============================================================
+  //  API INTEGRATION — replace these two functions with your own
+  // ============================================================
+
+  /**
+   * Called when the user clicks Shorten.
+   * Send the long URL to your backend and return the short URL string.
+   *
+   * @param {string} longUrl — the URL the user typed
+   * @returns {Promise<string>} — the shortened URL (e.g. "https://snip.lnk/aB3xYz")
+   */
+  async function apiShorten(longUrl) {
+    const res = await fetch('/api/shorten', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: longUrl }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const data = await res.json();
+    return data.shortUrl; // ← adjust to match your response shape
+  }
+
+  /**
+   * Called on page load to populate the stats row.
+   * Return an object with { total, today, charsSaved }.
+   * Delete this function (and the init call below) if you don't have a stats endpoint.
+   *
+   * @returns {Promise<{ total: number, today: number, charsSaved: number }>}
+   */
+  async function apiStats() {
+    const res = await fetch('/api/stats');
+    if (!res.ok) throw new Error(await res.text());
+    return res.json(); // expects { total, today, charsSaved }
+  }
+
+  // ============================================================
+  //  UI — no need to touch anything below
+  // ============================================================
+
+  let linkHistory = JSON.parse(localStorage.getItem('snip_history') || '[]');
+
+  function isValidUrl(str) {
+    try {
+      const u = new URL(str);
+      return u.protocol === 'http:' || u.protocol === 'https:';
+    } catch { return false; }
+  }
+
+  async function shorten() {
+    const input = document.getElementById('urlInput');
+    const btn = document.getElementById('shortenBtn');
+    const errorMsg = document.getElementById('errorMsg');
+    const url = input.value.trim();
+
+    errorMsg.classList.remove('visible');
+
+    if (!isValidUrl(url)) {
+      errorMsg.classList.add('visible');
+      input.focus();
+      return;
+    }
+
+    btn.innerHTML = '<span class="spinner"></span>';
+    btn.classList.add('loading');
+
+    try {
+      const shortUrl = await apiShorten(url);
+
+      // Persist to local history (client-side only)
+      linkHistory = linkHistory.filter(h => h.original !== url); // dedupe
+      linkHistory.unshift({ short: shortUrl, original: url, createdAt: Date.now() });
+      if (linkHistory.length > 20) linkHistory = linkHistory.slice(0, 20);
+      localStorage.setItem('snip_history', JSON.stringify(linkHistory));
+
+      showResult(shortUrl, url);
+      renderHistory();
+      loadStats();
+    } catch (err) {
+      errorMsg.textContent = '⚠ ' + (err.message || 'Something went wrong. Try again.');
+      errorMsg.classList.add('visible');
+    } finally {
+      btn.innerHTML = 'SHORTEN';
+      btn.classList.remove('loading');
+    }
+  }
+
+  function showResult(shortUrl, originalUrl) {
+    const box = document.getElementById('resultBox');
+    const resultLink = document.getElementById('resultUrl');
+    const resultOriginal = document.getElementById('resultOriginal');
+    const copyBtn = document.getElementById('copyBtn');
+
+    resultLink.textContent = shortUrl;
+    resultLink.href = shortUrl;
+    resultOriginal.textContent = '↳ ' + originalUrl;
+    copyBtn.textContent = 'COPY';
+    copyBtn.classList.remove('copied');
+    copyBtn.dataset.url = shortUrl;
+
+    box.classList.add('visible');
+  }
+
+  function copyResult() {
+    const btn = document.getElementById('copyBtn');
+    navigator.clipboard.writeText(btn.dataset.url).catch(() => {});
+    btn.textContent = '✓ COPIED';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'COPY'; btn.classList.remove('copied'); }, 2000);
+  }
+
+  function copyHistoryItem(short, btnEl) {
+    navigator.clipboard.writeText(short).catch(() => {});
+    btnEl.textContent = '✓';
+    btnEl.classList.add('copied');
+    setTimeout(() => { btnEl.textContent = '⧉'; btnEl.classList.remove('copied'); }, 2000);
+  }
+
+  function clearHistory() {
+    linkHistory = [];
+    localStorage.removeItem('snip_history');
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const list = document.getElementById('historyList');
+    if (linkHistory.length === 0) {
+      list.innerHTML = '<div class="empty-state">No links yet — shorten your first URL above</div>';
+      return;
+    }
+    list.innerHTML = linkHistory.map((item, i) => `
+      <div class="history-item" style="animation-delay:${i * 0.04}s">
+        <div class="history-item-left">
+          <a class="history-short" href="${item.short}" target="_blank">${item.short}</a>
+          <div class="history-original">${item.original}</div>
+        </div>
+        <button class="history-copy" title="Copy" onclick="copyHistoryItem('${item.short}', this)">⧉</button>
+      </div>
+    `).join('');
+  }
+
+  async function loadStats() {
+    try {
+      const s = await apiStats();
+      document.getElementById('statTotal').textContent = (s.total ?? 0).toLocaleString();
+      document.getElementById('statToday').textContent = s.today ?? 0;
+      const saved = s.charsSaved ?? 0;
+      document.getElementById('statSaved').textContent = saved > 999 ? (saved / 1000).toFixed(1) + 'K' : saved;
+    } catch {
+      // Stats endpoint optional — silently skip if unavailable
+    }
+  }
+
+  // Enter key
+  document.getElementById('urlInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') shorten();
+  });
+
+  // Init
+  renderHistory();
+  loadStats();
+</script>
+</body>
+</html>
